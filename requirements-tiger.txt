@@ -1,0 +1,9 @@
+# Python dependencies for tiger_detector.py (real YOLO tiger detection).
+# Install into a virtualenv:
+#   python3 -m venv .venv
+#   .venv/bin/pip install -r requirements-tiger.txt
+# First run also downloads model weights (~90 MB YOLO + ~330 MB ViT).
+ultralytics>=8.3
+opencv-python>=4.8
+transformers>=4.40
+Pillow>=10.0

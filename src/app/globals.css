@@ -1,0 +1,493 @@
+@import "tailwindcss";
+@import "leaflet/dist/leaflet.css";
+
+/* Class-based dark mode hook kept for compatibility (the app is now a
+   light pearl theme everywhere). */
+@custom-variant dark (&:where(.dark, .dark *));
+
+:root {
+  color-scheme: light;
+  --background: #f7f5ef;
+  --foreground: #23282a;
+}
+
+/* VANREKHA — pearl + forest palette tokens.
+ *
+ * Modern polished pearl: warm ivory pages, pearl-white surfaces, deep
+ * forest-green accents (AA on white), charcoal ink. The pearl base keeps
+ * the UI calm; green is the single bold accent — links, active tabs,
+ * primary buttons. NOT `inline`: utilities reference the CSS variables,
+ * so a `.light` scope can re-theme a subtree — with the whole app pearl
+ * now, `.light` is an alias for the same tokens.
+ */
+@theme {
+  --color-background: var(--background);
+  --color-foreground: var(--foreground);
+  --font-sans: var(--font-geist-sans);
+  --font-mono: var(--font-geist-mono);
+  --font-display: var(--font-space-grotesk);
+
+  --color-forest: #f7f5ef; /* page background — pearl ivory */
+  --color-surface: #ffffff; /* cards / panels — pearl white */
+  --color-surface-2: #f1efe7; /* raised surfaces, hover — soft ivory */
+  --color-edge: #e4e1d5; /* borders — pearl grey */
+  --color-accent: #3d7a48; /* deep forest green (AA on white) */
+  --color-accent-dim: #2e5f38; /* pressed green */
+  --color-warn: #96671f; /* amber (AA on white) */
+  --color-danger: #b0453a; /* muted red (AA on white) */
+  --color-tiger: #b06a26; /* muted tiger orange */
+  --color-ink: #23282a; /* primary text — soft charcoal */
+  --color-ink-muted: #5c6469; /* secondary text */
+  --color-ink-faint: #8e9599; /* metadata text */
+
+  /* Elevation scale — polished for light: resting leans on the border,
+     raised gets a whisper of depth, spotlight earns a real soft shadow
+     plus a faint green ring (map overlays, active panels). */
+  --shadow-resting: 0 1px 2px rgba(35, 40, 42, 0.05);
+  --shadow-raised:
+    0 2px 10px -2px rgba(35, 40, 42, 0.1),
+    0 0 0 1px rgba(61, 122, 72, 0.06);
+  --shadow-spotlight:
+    0 14px 36px -10px rgba(35, 40, 42, 0.18),
+    0 0 0 1px rgba(61, 122, 72, 0.14);
+
+  /* Motion scale */
+  --duration-fast: 120ms;
+  --duration-base: 240ms;
+  --duration-slow: 420ms;
+  --ease-out: cubic-bezier(0.22, 1, 0.36, 1);
+}
+
+/*
+ * Light pearl scope — the whole app is pearl now, so `.light` (used by
+ * the data-heavy review pages) simply aliases the default tokens. Kept so
+ * the class stays a valid, harmless re-theme hook.
+ */
+.light {
+  color-scheme: light;
+  --color-background: #f7f5ef;
+  --color-foreground: #23282a;
+  --color-forest: #f7f5ef;
+  --color-surface: #ffffff;
+  --color-surface-2: #f1efe7;
+  --color-edge: #e4e1d5;
+  --color-accent: #3d7a48;
+  --color-accent-dim: #2e5f38;
+  --color-warn: #96671f;
+  --color-danger: #b0453a;
+  --color-tiger: #b06a26;
+  --color-ink: #23282a;
+  --color-ink-muted: #5c6469;
+  --color-ink-faint: #8e9599;
+  --shadow-resting: 0 1px 2px rgba(35, 40, 42, 0.05);
+  --shadow-raised:
+    0 2px 10px -2px rgba(35, 40, 42, 0.1),
+    0 0 0 1px rgba(61, 122, 72, 0.06);
+  --shadow-spotlight:
+    0 14px 36px -10px rgba(35, 40, 42, 0.18),
+    0 0 0 1px rgba(61, 122, 72, 0.14);
+}
+
+/* Focus visibility — every interactive primitive gets a clear green ring. */
+:where(a, button, input, select, textarea, summary, [tabindex]):focus-visible {
+  outline: 2px solid rgba(61, 122, 72, 0.6);
+  outline-offset: 2px;
+  border-radius: 4px;
+}
+
+/*
+ * Telemetry treatment: Geist Mono + tabular numerals for DATA ONLY —
+ * scores, percentages, timestamps, coordinates, tiger/station IDs.
+ * Never for prose. Gives the interface its "instrument readout" voice.
+ */
+@utility data {
+  font-family: var(--font-geist-mono);
+  font-variant-numeric: tabular-nums;
+  letter-spacing: -0.01em;
+}
+
+/*
+ * Motion primitives. Everything lives inside the no-preference query:
+ * when prefers-reduced-motion is set, these classes carry NO styles at
+ * all, so the animation is genuinely suppressed (not just shortened).
+ */
+@media (prefers-reduced-motion: no-preference) {
+  /* Entrance: subtle rise + fade for cards and KPI rows. */
+  @keyframes rise-in {
+    from {
+      opacity: 0;
+      transform: translateY(10px);
+    }
+    to {
+      opacity: 1;
+      transform: translateY(0);
+    }
+  }
+
+  /* Chart draw-in: bars grow from their baseline. */
+  @keyframes draw-up {
+    from {
+      transform: scaleY(0);
+    }
+    to {
+      transform: scaleY(1);
+    }
+  }
+
+  /* Chart draw-in: horizontal bars sweep left-to-right. */
+  @keyframes draw-across {
+    from {
+      transform: scaleX(0);
+    }
+    to {
+      transform: scaleX(1);
+    }
+  }
+
+  .anim-rise {
+    animation: rise-in var(--duration-base) var(--ease-out) both;
+  }
+
+  .anim-draw-up {
+    transform-origin: bottom;
+    animation: draw-up var(--duration-slow) var(--ease-out) both;
+  }
+
+  .anim-draw-across {
+    transform-origin: left;
+    animation: draw-across var(--duration-slow) var(--ease-out) both;
+  }
+
+  /* Staggered entrances — put `.stagger` on a grid of cards and each
+     child rises in sequence (60 ms steps, up to 8 children). */
+  .stagger > * {
+    animation: rise-in var(--duration-base) var(--ease-out) both;
+  }
+  .stagger > *:nth-child(2) {
+    animation-delay: 60ms;
+  }
+  .stagger > *:nth-child(3) {
+    animation-delay: 120ms;
+  }
+  .stagger > *:nth-child(4) {
+    animation-delay: 180ms;
+  }
+  .stagger > *:nth-child(5) {
+    animation-delay: 240ms;
+  }
+  .stagger > *:nth-child(6) {
+    animation-delay: 300ms;
+  }
+  .stagger > *:nth-child(7) {
+    animation-delay: 360ms;
+  }
+  .stagger > *:nth-child(8) {
+    animation-delay: 420ms;
+  }
+
+  /* Card hover lift — a quiet polish that reads as interactive. */
+  .hover-lift {
+    transition:
+      transform var(--duration-base) var(--ease-out),
+      box-shadow var(--duration-base) var(--ease-out),
+      border-color var(--duration-base) ease;
+  }
+  .hover-lift:hover {
+    transform: translateY(-2px);
+    box-shadow: var(--shadow-raised);
+  }
+
+  /* Success confirmation — a checkmark that pops in. */
+  @keyframes pop-in {
+    from {
+      opacity: 0;
+      transform: scale(0.5);
+    }
+    to {
+      opacity: 1;
+      transform: scale(1);
+    }
+  }
+
+  .anim-pop {
+    animation: pop-in var(--duration-base) var(--ease-out) both;
+  }
+
+  /* Calm live indicator — status dots, in-progress items. */
+  @keyframes pulse-soft {
+    0%,
+    100% {
+      opacity: 1;
+    }
+    50% {
+      opacity: 0.35;
+    }
+  }
+
+  .anim-pulse {
+    animation: pulse-soft 2.4s ease-in-out infinite;
+  }
+
+  /* Pearl sheen — a slow diagonal light sweep across a surface
+     (brand mark, hero ornament). Polished, never flashy. */
+  @keyframes sheen-sweep {
+    0% {
+      background-position: -150% 0;
+    }
+    100% {
+      background-position: 250% 0;
+    }
+  }
+
+  .pearl-sheen {
+    position: relative;
+    overflow: hidden;
+  }
+  .pearl-sheen::after {
+    content: "";
+    position: absolute;
+    inset: 0;
+    pointer-events: none;
+    background: linear-gradient(
+      115deg,
+      transparent 42%,
+      rgba(255, 255, 255, 0.7) 50%,
+      transparent 58%
+    );
+    background-size: 250% 100%;
+    background-repeat: no-repeat;
+    animation: sheen-sweep 4.5s ease-in-out infinite;
+  }
+
+  /* Pearl-to-gold shimmer on display typography. */
+  @keyframes shimmer {
+    0% {
+      background-position: 200% center;
+    }
+    100% {
+      background-position: -200% center;
+    }
+  }
+
+  .text-shimmer {
+    background: linear-gradient(
+      100deg,
+      var(--color-ink) 35%,
+      #4c8a58 50%,
+      var(--color-ink) 65%
+    );
+    background-size: 200% auto;
+    -webkit-background-clip: text;
+    background-clip: text;
+    color: transparent;
+    animation: shimmer 6s ease-in-out infinite;
+  }
+
+  /* Sidebar nav active bar — grows in beside the active item. */
+  @keyframes bar-grow {
+    from {
+      transform: translateY(-50%) scaleY(0);
+      opacity: 0;
+    }
+    to {
+      transform: translateY(-50%) scaleY(1);
+      opacity: 1;
+    }
+  }
+
+  .nav-bar-active {
+    animation: bar-grow var(--duration-base) var(--ease-out) both;
+  }
+
+  /* Tiger movement trails draw in along their path on load. */
+  @keyframes trail-draw-in {
+    from {
+      stroke-dashoffset: 4000;
+    }
+    to {
+      stroke-dashoffset: 0;
+    }
+  }
+
+  .trail-draw {
+    stroke-dasharray: 4000;
+    stroke-dashoffset: 4000;
+    animation: trail-draw-in 1.6s var(--ease-out) forwards;
+  }
+
+  /* Soft expanding ring on active-alert map markers. */
+  @keyframes alert-ring {
+    0% {
+      box-shadow: 0 0 0 0 rgba(176, 69, 58, 0.4);
+    }
+    70% {
+      box-shadow: 0 0 0 10px rgba(176, 69, 58, 0);
+    }
+    100% {
+      box-shadow: 0 0 0 0 rgba(176, 69, 58, 0);
+    }
+  }
+
+  .alert-marker-pulse {
+    animation: alert-ring 2.2s ease-out infinite;
+  }
+}
+
+/* Chart tooltip — a small floating readout above a bar/row. */
+.chart-tip {
+  position: absolute;
+  left: 50%;
+  bottom: calc(100% + 6px);
+  transform: translateX(-50%);
+  z-index: 30;
+  white-space: nowrap;
+  border-radius: 6px;
+  border: 1px solid var(--color-edge);
+  background: var(--color-surface);
+  color: var(--color-ink);
+  padding: 3px 7px;
+  font-size: 10px;
+  font-family: var(--font-geist-mono);
+  font-variant-numeric: tabular-nums;
+  box-shadow: var(--shadow-raised);
+  pointer-events: none;
+  opacity: 0;
+  transition: opacity var(--duration-fast) ease;
+}
+
+.group:hover .chart-tip,
+.group:focus-within .chart-tip {
+  opacity: 1;
+}
+
+/* Chart reference line label (average). */
+.chart-ref-label {
+  position: absolute;
+  right: 0;
+  transform: translateY(50%);
+  font-size: 9px;
+  letter-spacing: 0.06em;
+  text-transform: uppercase;
+  color: var(--color-ink-faint);
+  font-family: var(--font-geist-mono);
+  font-variant-numeric: tabular-nums;
+  padding: 0 2px;
+  background: var(--color-surface);
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .chart-tip {
+    transition: none;
+  }
+}
+
+/* ---- Landing page: subtle GIS grid over the hero (green on pearl) ---- */
+.landing-grid {
+  background-image:
+    linear-gradient(rgba(61, 122, 72, 0.06) 1px, transparent 1px),
+    linear-gradient(90deg, rgba(61, 122, 72, 0.06) 1px, transparent 1px);
+  background-size: 44px 44px;
+}
+
+/* ---- Print: only the report document prints (dark chrome hidden) ---- */
+@media print {
+  body * {
+    visibility: hidden;
+  }
+  #report-print,
+  #report-print * {
+    visibility: visible;
+  }
+  #report-print {
+    position: absolute;
+    inset: 0;
+    width: 100%;
+    border: none;
+    box-shadow: none;
+  }
+  @page {
+    margin: 16mm;
+  }
+}
+
+html {
+  scrollbar-color: #d8d5c9 #f7f5ef;
+}
+
+body {
+  background: var(--background);
+  color: var(--foreground);
+  font-family: var(--font-geist-sans), ui-sans-serif, system-ui, sans-serif;
+}
+
+::selection {
+  background: rgba(61, 122, 72, 0.25);
+}
+
+/* ---- Leaflet overrides: pearl canvas while tiles load, light popups ---- */
+.leaflet-container {
+  background: #e9e6db;
+  font-family: var(--font-geist-sans), ui-sans-serif, system-ui, sans-serif;
+}
+
+/* Offline map fallback — a local topographic-style base (no tiles).
+   Boundary, markers and trails are all local layers, so the map keeps
+   working at a rest house with no internet. */
+.map-offline {
+  background:
+    radial-gradient(circle at 30% 25%, rgba(61, 122, 72, 0.16), transparent 55%),
+    radial-gradient(circle at 75% 70%, rgba(61, 122, 72, 0.12), transparent 50%),
+    linear-gradient(rgba(61, 122, 72, 0.09) 1px, transparent 1px),
+    linear-gradient(90deg, rgba(61, 122, 72, 0.09) 1px, transparent 1px),
+    #dfe3d6;
+  background-size: auto, auto, 48px 48px, 48px 48px, auto;
+}
+
+.leaflet-popup-content-wrapper,
+.leaflet-popup-tip {
+  background: #ffffff;
+  color: #23282a;
+  box-shadow: 0 12px 32px rgba(35, 40, 42, 0.18);
+}
+
+.leaflet-popup-content {
+  font-size: 0.8rem;
+}
+
+.leaflet-control-zoom a {
+  background: #ffffff !important;
+  color: #23282a !important;
+  border-color: #e4e1d5 !important;
+}
+
+.leaflet-control-attribution {
+  background: rgba(247, 245, 239, 0.85) !important;
+  color: #8e9599 !important;
+  font-size: 9px !important;
+}
+
+.leaflet-control-attribution a {
+  color: #8e9599 !important;
+}
+
+/* ---- Form controls: pearl select/input surfaces ---- */
+select,
+input,
+button,
+textarea {
+  outline-color: rgba(61, 122, 72, 0.6);
+}
+
+/* ---- Subtle scrollbars ---- */
+*::-webkit-scrollbar {
+  width: 10px;
+  height: 10px;
+}
+*::-webkit-scrollbar-thumb {
+  background: #d8d5c9;
+  border-radius: 8px;
+  border: 2px solid #f7f5ef;
+}
+*::-webkit-scrollbar-track {
+  background: transparent;
+}
